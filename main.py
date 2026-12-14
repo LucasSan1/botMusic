@@ -1,17 +1,15 @@
-import os
 import time
 import queue
-import shutil
-import tempfile
+import logging
 import threading
 
+from services import downloads
+from services.loggerService import setupLogger
 from services.queue import listenQueue, finishTrack, add, listQueue, isPlaying, currentTrack
-from services.youtubeSearch import searchMusic, downloadAudio
+from services.youtubeSearch import searchMusic
 from services.player import play, stop, skip, consumeSkip
 from services.terminal import log, readInput
 
-# pasta temporária que segura o áudio baixado enquanto ele toca
-PASTA_TEMP = tempfile.mkdtemp(prefix="botMusic-")
 
 buscas = queue.Queue()
 
@@ -23,11 +21,13 @@ def searchLoop():
         result = searchMusic(termo)
 
         if not result:
+            logging.warning("Busca sem resultado: %s", termo)
             log(f"Nada encontrado: {termo}")
             continue
 
         add(result)
 
+        logging.info("Adicionado à fila: %s | busca: %s", result["titulo"], termo)
         log(f"Adicionado: {result['titulo']}")
 
 
@@ -36,28 +36,31 @@ def playerLoop():
         track = listenQueue()
 
         if track:
-            log(f"Baixando: {track['titulo']}")
+            if not downloads.estaBaixado(track):
+                log(f"Baixando: {track['titulo']}")
 
-            arquivo = None
+            arquivo = downloads.obterArquivo(track)
+
+            # se deram .skip no meio do download, descarta a faixa agora
+            pulada = consumeSkip()
 
             try:
-                arquivo = downloadAudio(track["url"], PASTA_TEMP)
-
-                # se deram .skip no meio do download, descarta a faixa agora
-                pulada = consumeSkip()
-
                 if not arquivo:
+                    logging.error("Faixa perdida (download falhou): %s | %s", track["titulo"], track["url"])
                     log(f"Pulei, o download falhou: {track['titulo']}")
-                elif not pulada:
+                elif pulada:
+                    logging.info("Faixa pulada durante o download: %s", track["titulo"])
+                else:
+                    logging.info("Tocando: %s | %s", track["titulo"], track["url"])
                     log(f"Tocando: {track['titulo']}")
                     play(arquivo)
+
+                    logging.info("Faixa encerrada: %s", track["titulo"])
 
             finally:
                 finishTrack()
 
-                # apaga o arquivo já tocado, senão a pasta temp vira cemitério
-                if arquivo and os.path.exists(arquivo):
-                    os.remove(arquivo)
+                downloads.liberar(track)
 
         time.sleep(0.2)
 
@@ -74,10 +77,14 @@ def handleCommand(cmd):
             log("Uso: .play <musica>")
             return
 
+        logging.info("Comando .play: %s", arg)
+
         buscas.put(arg)
         log(f"Buscando: {arg}")
 
     elif action == ".queue":
+        logging.info("Comando .queue (%d na fila)", len(listQueue()))
+
         log("\nFila:")
         for i, t in enumerate(listQueue()):
             log(f"{i+1}. {t['titulo']}")
@@ -90,23 +97,34 @@ def handleCommand(cmd):
 
         track = currentTrack()
 
+        logging.info("Comando .skip: %s", track["titulo"] if track else "faixa desconhecida")
+
         log(f"Pulando: {track['titulo']}" if track else "Pulando...")
 
         skip()
 
     elif action == ".exit":
+        logging.info("Comando .exit")
         exit()
 
     else:
+        logging.warning("Comando inválido: %s", action)
         log(f"Comando inválido: {action}")
 
 
 def main():
+    setupLogger()
+
     log("=== Bot Music (YouTube Engine) ===")
     log("Comandos: .play, .queue, .skip, .exit")
 
+    logging.info("Bot iniciado | pasta temp: %s | prefetch: %d", downloads.PASTA_TEMP, downloads.DOWNLOAD_AHEAD)
+
     threading.Thread(target=playerLoop, daemon=True).start()
     threading.Thread(target=searchLoop, daemon=True).start()
+
+    # worker que deixa as próximas faixas já baixadas (prefetch)
+    downloads.startWorker()
 
     try:
         while True:
@@ -115,8 +133,11 @@ def main():
     except (KeyboardInterrupt, EOFError):
         log("\nEncerrando...")
     finally:
+        # mata o mpv e apaga o que ficou baixado esperando a vez
         stop()
-        shutil.rmtree(PASTA_TEMP, ignore_errors=True)
+        downloads.encerrar()
+
+        logging.info("Bot encerrado")
 
 
 if __name__ == "__main__":

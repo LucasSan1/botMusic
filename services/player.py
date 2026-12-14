@@ -1,4 +1,5 @@
 import subprocess
+import logging
 import threading
 
 from services.terminal import log
@@ -33,6 +34,7 @@ def play(arquivo):
         ], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except FileNotFoundError:
         # sem mpv no PATH não tem milagre, só avisa e segue o baile
+        logging.error("mpv não encontrado no PATH; faixa não tocada: %s", arquivo)
         log("mpv não encontrado no PATH, essa faixa vai passar em branco")
         return
 
@@ -49,6 +51,7 @@ def play(arquivo):
 
     # código 0 é fim normal, negativo é a gente matando, o resto é mpv chiando
     if process.returncode and process.returncode > 0 and not stopped:
+        logging.warning("mpv terminou com erro (código %s): %s", process.returncode, arquivo)
         log(f"mpv terminou com erro (código {process.returncode})")
 
 
