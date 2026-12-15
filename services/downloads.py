@@ -22,7 +22,7 @@ else:
     PASTA_TEMP = tempfile.mkdtemp(prefix="botMusic-")
     PASTA_PROPRIA = True
 
-# registro por faixa: id(track) -> estado do download (o track é um dict, então não dá pra usar ele direto como chave)
+
 itens = {}
 lock = threading.Lock()
 
@@ -47,7 +47,6 @@ def _item(track):
 
 
 def obterArquivo(track):
-    # garante o arquivo da faixa e devolve o caminho (ou None se falhou)
     item = _item(track)
 
     if not item["evento"].is_set():

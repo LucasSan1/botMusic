@@ -32,10 +32,10 @@ class YdlSilencioso:
 YDL_OPTS = {
     "quiet": True,
     "no_warnings": True,
-    "noprogress": True,  # sem barra de progresso sujando o terminal
+    "noprogress": True,  
     "logger": YdlSilencioso(),
     "js_runtimes": RUNTIMES_JS,
-    "remote_components": ["ejs:github"],  # baixa o solver sob demanda
+    "remote_components": ["ejs:github"], 
 }
 
 
@@ -66,8 +66,6 @@ def searchMusic(query):
 
 
 def downloadAudio(url, pasta):
-    # baixa o áudio pra arquivo local antes de tocar
-    # o mpv não consegue mais tocar a URL do YouTube direto (o ffmpeg leva 403 no range que ele pede)
 
     prefixo = uuid.uuid4().hex
 
@@ -90,8 +88,6 @@ def downloadAudio(url, pasta):
         logging.error("Erro no download: %s | %s", url, error, exc_info=not esperado)
         log(f"Erro no download: {error}")
 
-        # download interrompido deixa .part por aí, então varre os restos
-        # desse prefixo (senão o prefetch vai enchendo a pasta de lixo)
         for resto in glob.glob(os.path.join(pasta, f"{prefixo}-*")):
             try:
                 os.remove(resto)

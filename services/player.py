@@ -17,8 +17,6 @@ lock = threading.Lock()
 
 
 def _extrairMpvWindows():
-    # no Windows o mpv não existe no sistema; o zip vem no repo porque o
-    # exe tem 118MB e passa do limite de 100MB por arquivo do GitHub
     # extrai uma vez e depois usa o bin/mpv.exe direto
     compactado = BIN_DIR / "mpv-windows.zip"
     destino = BIN_DIR / "mpv.exe"
@@ -39,9 +37,7 @@ def _extrairMpvWindows():
 
 
 def mpvPath():
-    # ordem de preferência: variável de ambiente (pra testes/override),
-    # binário portátil dentro do projeto e, por último, o mpv do sistema
-    # (Linux normalmente tem no PATH; Windows precisa do portátil)
+    
     configurado = os.environ.get("BOTMUSIC_MPV")
 
     if configurado:
