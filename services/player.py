@@ -1,13 +1,65 @@
-import subprocess
+import os
 import logging
+import zipfile
+import subprocess
 import threading
+from pathlib import Path
 
 from services.terminal import log
+
+# pasta onde fica o player portátil do projeto (no Windows não tem mpv no PATH)
+BIN_DIR = Path(__file__).resolve().parent.parent / "bin"
 
 currentProcess = None
 stopped = False
 skipRequested = False
 lock = threading.Lock()
+
+
+def _extrairMpvWindows():
+    # no Windows o mpv não existe no sistema; o zip vem no repo porque o
+    # exe tem 118MB e passa do limite de 100MB por arquivo do GitHub
+    # extrai uma vez e depois usa o bin/mpv.exe direto
+    compactado = BIN_DIR / "mpv-windows.zip"
+    destino = BIN_DIR / "mpv.exe"
+
+    if not compactado.exists():
+        return None
+
+    try:
+        with zipfile.ZipFile(compactado) as zipado:
+            zipado.extract("mpv.exe", BIN_DIR)
+
+        logging.info("mpv extraído do zip: %s", destino)
+        return str(destino)
+    except (OSError, zipfile.BadZipFile) as error:
+        # zip corrompido ou sem permissão de escrita: avisa e segue a vida
+        logging.error("Não consegui extrair o mpv de %s: %s", compactado, error)
+        return None
+
+
+def mpvPath():
+    # ordem de preferência: variável de ambiente (pra testes/override),
+    # binário portátil dentro do projeto e, por último, o mpv do sistema
+    # (Linux normalmente tem no PATH; Windows precisa do portátil)
+    configurado = os.environ.get("BOTMUSIC_MPV")
+
+    if configurado:
+        return configurado
+
+    for nome in ("mpv.exe", "mpv"):
+        candidato = BIN_DIR / nome
+
+        if candidato.exists():
+            return str(candidato)
+
+    if os.name == "nt":
+        extraido = _extrairMpvWindows()
+
+        if extraido:
+            return extraido
+
+    return "mpv"
 
 
 def play(arquivo):
@@ -26,7 +78,7 @@ def play(arquivo):
 
     try:
         process = subprocess.Popen([
-            "mpv",
+            mpvPath(),
             "--no-video",
             "--no-terminal",
             "--really-quiet",
@@ -34,8 +86,8 @@ def play(arquivo):
         ], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except FileNotFoundError:
         # sem mpv no PATH não tem milagre, só avisa e segue o baile
-        logging.error("mpv não encontrado no PATH; faixa não tocada: %s", arquivo)
-        log("mpv não encontrado no PATH, essa faixa vai passar em branco")
+        logging.error("mpv não encontrado; faixa não tocada: %s", arquivo)
+        log("mpv não encontrado (procurei BOTMUSIC_MPV, botMusic/bin/mpv[.exe] e o PATH), essa faixa vai passar em branco")
         return
 
     # guarda o processo atual pra poder matar no .skip e no .exit

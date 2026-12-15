@@ -8,3 +8,8 @@ __init__.py
 
 .venv
 /venv
+
+# player portátil do projeto: o zip vem no repo, o exe é extraído no 1º uso
+/bin/*
+!/bin/mpv-windows.zip
+!/bin/README.md
