@@ -97,8 +97,9 @@ def play(arquivo):
             currentProcess = None
             skipRequested = False
 
-    # código 0 é fim normal, negativo é a gente matando, o resto é mpv chiando
-    if process.returncode and process.returncode > 0 and not stopped:
+    # código 0 é fim normal, negativo é sinal (Linux), positivo é erro de verdade do mpv 
+    # exceto no Windows, onde o TerminateProcess devolve código 1, aí o .skip/.exit eram reportados como erro
+    if process.returncode and process.returncode > 0 and not stopped and not getattr(process, "_mortoPorNos", False):
         logging.warning("mpv terminou com erro (código %s): %s", process.returncode, arquivo)
         log(f"mpv terminou com erro (código {process.returncode})")
 
@@ -110,6 +111,7 @@ def killCurrent():
         process = currentProcess
 
     if process and process.poll() is None:
+        process._mortoPorNos = True
         process.terminate()
 
         try:

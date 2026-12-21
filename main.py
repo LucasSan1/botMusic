@@ -6,7 +6,7 @@ import threading
 from services import downloads
 from services.loggerService import setupLogger
 from services.queue import listenQueue, finishTrack, add, listQueue, isPlaying, currentTrack
-from services.youtubeSearch import searchMusic
+from services.youtubeSearch import searchMusic, logConfig
 from services.player import play, stop, skip, consumeSkip
 from services.terminal import log, readInput
 
@@ -119,6 +119,7 @@ def main():
     log("Comandos: .play, .queue, .skip, .exit")
 
     logging.info("Bot iniciado | pasta temp: %s | prefetch: %d", downloads.PASTA_TEMP, downloads.DOWNLOAD_AHEAD)
+    logConfig()
 
     threading.Thread(target=playerLoop, daemon=True).start()
     threading.Thread(target=searchLoop, daemon=True).start()
